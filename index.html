@@ -199,4 +199,67 @@ renderWeek(7,"week2","plan2","label2");
 render();
 </script>
 </body>
+  
+<script>
+const importButton = document.createElement("button");
+importButton.textContent = "Dienstplan importieren";
+document.querySelector("nav").append(importButton);
+
+importButton.onclick = function(){
+  const raw = prompt("Dienstplan-Daten hier einfügen:");
+  if(!raw) return;
+
+  try {
+    const lines = raw.trim().split(/\r?\n/);
+    const date = lines.shift().trim();
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw Error();
+
+    const base = new Date(date+"T12:00:00");
+    if(isNaN(base.getTime()) || dateKey(base)!==date || base.getDay()!==1) throw Error();
+
+    const rows = lines.map(line => {
+      const [name,...days] = line.split(";").map(x=>x.trim());
+      if(!name || days.length!==7 ||
+      days.some(x=>!["FAR","ZOLL","HANS","VOLK","-"].includes(x))) throw Error();
+      return {name,days};
+    });
+
+    if(!rows.length || new Set(rows.map(r=>r.name)).size!==rows.length) throw Error();
+
+    if(!confirm("Dienstplan für "+date+" importieren? Vorhandene Schichten dieser Mitarbeiter in dieser Woche werden überschrieben.")) return;
+
+    const updated = JSON.parse(JSON.stringify(data));
+
+    rows.forEach(r=>{
+      let m = updated.team.find(x=>x.name===r.name);
+      if(!m){
+        m = updated.team.find(x=>/^MA \d+$/.test(x.name) &&
+        !Object.keys(updated.shifts).some(k=>k.startsWith(x.id+"_")));
+        if(m) m.name=r.name;
+        else {
+          m={id:crypto.randomUUID(),name:r.name};
+          updated.team.push(m);
+        }
+      }
+
+      r.days.forEach((v,i)=>{
+        const d=new Date(base);
+        d.setDate(d.getDate()+i);
+        const k=m.id+"_"+dateKey(d);
+        if(v==="-") delete updated.shifts[k];
+        else updated.shifts[k]=v;
+      });
+    });
+
+    localStorage.setItem(key,JSON.stringify(updated));
+    data=updated;
+    render();
+    alert("Dienstplan erfolgreich importiert!");
+  } catch(e){
+    alert("Import fehlgeschlagen. Bitte Daten prüfen.");
+  }
+};
+</script>
+</body>
 </html>
+
