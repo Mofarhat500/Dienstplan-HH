@@ -1,4 +1,5 @@
 
+
 <!DOCTYPE html>
 <html lang="de">
 <head>
@@ -14,8 +15,9 @@ button,input{font:inherit}
 button{border:0;border-radius:12px;padding:12px;cursor:pointer;font-weight:bold}
 nav,.tools{display:flex;gap:7px;flex-wrap:wrap;margin:12px 0}
 nav button,.tools button{background:white;color:#18213d}
-.panel{background:white;border:1px solid #e0e2e8;border-radius:22px;padding:10px;overflow-x:auto}
+.panel{background:white;border:1px solid #e0e2e8;border-radius:22px;padding:10px;overflow-x:auto;margin-bottom:20px}
 h2{font-size:20px;margin:12px 5px 20px}
+.weeklabel{font-size:12px;color:#73798c;font-weight:bold;margin:8px 5px}
 table{width:100%;border-spacing:3px;table-layout:fixed;min-width:330px}
 th{font-size:12px;color:#73798c;padding:8px 0}
 th:first-child{width:24%}
@@ -41,10 +43,19 @@ footer{padding:18px 4px;color:#73798c;font-size:12px}
 <button onclick="add()">+ Mitarbeiter</button>
 </nav>
 <div class="tools" id="tools"></div>
+
 <div class="panel">
-<h2 id="week"></h2>
-<table id="plan"></table>
+<div class="weeklabel" id="label1"></div>
+<h2 id="week1"></h2>
+<table id="plan1"></table>
 </div>
+
+<div class="panel">
+<div class="weeklabel" id="label2"></div>
+<h2 id="week2"></h2>
+<table id="plan2"></table>
+</div>
+
 <footer>Automatische Speicherung auf diesem Gerät. Namen antippen zum Bearbeiten.</footer>
 </main>
 <script>
@@ -58,39 +69,47 @@ data={team:Array.from({length:15},(_,i)=>({id:"m"+i,name:"MA "+(i+1)})),shifts:{
 }
 let brush="FAR";
 let monday=new Date();
+
 function start(d){
 d.setHours(12,0,0,0);
 d.setDate(d.getDate()-(d.getDay()+6)%7);
 return d;
 }
 start(monday);
+
 function dateKey(d){
 return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 }
+
 function day(i){
 let d=new Date(monday);
 d.setDate(d.getDate()+i);
 return d;
 }
+
 function save(){
 try{
 localStorage.setItem(key,JSON.stringify(data));
 }catch(e){alert("Speichern nicht möglich.");}
 }
+
 function move(n){
 monday.setDate(monday.getDate()+n);
 render();
 }
+
 function today(){
 monday=start(new Date());
 render();
 }
+
 function add(){
 let name=prompt("Name des Mitarbeiters:");
 if(!name||!name.trim())return;
 data.team.push({id:Date.now()+"-"+Math.random(),name:name.trim()});
 save();render();
 }
+
 function edit(m){
 let name=prompt("Name ändern. Leer lassen zum Entfernen:",m.name);
 if(name===null)return;
@@ -100,54 +119,83 @@ data.team=data.team.filter(x=>x.id!==m.id);
 }else{m.name=name.trim();}
 save();render();
 }
+
 function el(tag,txt){
 let e=document.createElement(tag);
 if(txt!==undefined)e.textContent=txt;
 return e;
 }
-function render(){
-let tools=document.getElementById("tools");
-tools.replaceChildren();
-["FAR","ZOLL","HANS","VOLK","FREI"].forEach(o=>{
-let b=el("button",o==="FREI"?"Frei":o);
-b.className=o+(brush===o?" active":"");
-b.onclick=()=>{brush=o;render();};
-tools.append(b);
-});
-document.getElementById("week").textContent=
-day(0).toLocaleDateString("de-DE")+" – "+
-day(6).toLocaleDateString("de-DE");
-let table=document.getElementById("plan");
+
+function renderWeek(offset,weekId,planId,labelId){
+
+let current=start(new Date());
+let next=new Date(current);
+next.setDate(next.getDate()+7);
+let first=dateKey(day(offset));
+
+document.getElementById(labelId).textContent=
+first===dateKey(current)?"AKTUELLE WOCHE":
+first===dateKey(next)?"NÄCHSTE WOCHE":"WOCHENPLAN";
+
+document.getElementById(weekId).textContent=
+day(offset).toLocaleDateString("de-DE")+" – "+
+day(offset+6).toLocaleDateString("de-DE");
+
+let table=document.getElementById(planId);
 table.replaceChildren();
+
 let head=el("tr");
 head.append(el("th","Team"));
+
 ["Mo","Di","Mi","Do","Fr","Sa","So"].forEach((n,i)=>{
-head.append(el("th",n+" "+day(i).getDate()));
+head.append(el("th",n+" "+day(offset+i).getDate()));
 });
+
 table.append(head);
+
 data.team.forEach(m=>{
 let row=el("tr");
 let name=el("td",m.name);
 name.className="name";
 name.onclick=()=>edit(m);
 row.append(name);
+
 for(let i=0;i<7;i++){
-let k=m.id+"_"+dateKey(day(i));
+let k=m.id+"_"+dateKey(day(offset+i));
 let value=data.shifts[k]||"FREI";
 let td=el("td");
 let b=el("button",value==="FREI"?"·":value);
 b.className="cell "+value;
+
 b.onclick=()=>{
 if(brush==="FREI"||value===brush){
 delete data.shifts[k];
 }else{data.shifts[k]=brush;}
 save();render();
 };
-td.append(b);row.append(td);
+
+td.append(b);
+row.append(td);
 }
 table.append(row);
 });
 }
+
+function render(){
+let tools=document.getElementById("tools");
+tools.replaceChildren();
+
+["FAR","ZOLL","HANS","VOLK","FREI"].forEach(o=>{
+let b=el("button",o==="FREI"?"Frei":o);
+b.className=o+(brush===o?" active":"");
+b.onclick=()=>{brush=o;render();};
+tools.append(b);
+});
+
+renderWeek(0,"week1","plan1","label1");
+renderWeek(7,"week2","plan2","label2");
+}
+
 render();
 </script>
 </body>
